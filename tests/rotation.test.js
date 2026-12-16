@@ -28,8 +28,9 @@ check("400 semanas (2025-2033) idénticas al original, con y sin cambios de turn
   for (let w = 0; w < 400; w++) {
     const key = O.ymd(m);
     const a = O.assignFor(m), b = R.assignFor(key, "2026-09-14", swapsSample[key]);
-    assert.deepStrictEqual(b.who, a.who, key);
-    assert.deepStrictEqual(b.swapped, a.swapped, key);
+    const { bano2: _w, ...whoSinBano2 } = b.who, { bano2: _s, ...swSinBano2 } = b.swapped;   // el original no tiene Baño 2
+    assert.deepStrictEqual(whoSinBano2, a.who, key);
+    assert.deepStrictEqual(swSinBano2, a.swapped, key);
     assert.strictEqual(b.idx, a.idx, key);
     m = O.addWeeks(m, 1);
   }
@@ -42,6 +43,11 @@ check("Basura: Rocío → Ana → Alejandro → Natalia desde el 28/09", () => {
 });
 check("Lavabo solo alterna Alejandro / Rocío", () => {
   for (let i = 0; i < 12; i++) assert.ok(["Alejandro", "Rocío"].includes(R.assignFor(R.addWeeks("2026-09-14", i)).who.lavabo));
+});
+check("Baño 2 alterna Ana / Natalia cada semana; semana del 14/12/2026 le toca a Natalia", () => {
+  const seq = [0, 1, 2, 3].map(i => R.assignFor(R.addWeeks("2026-12-14", i), R.DEFAULT_EPOCH).who.bano2);
+  assert.deepStrictEqual(seq, ["Natalia", "Ana", "Natalia", "Ana"]);
+  for (let i = 0; i < 52; i++) assert.ok(["Ana", "Natalia"].includes(R.assignFor(R.addWeeks("2026-09-14", i)).who.bano2));
 });
 check("mondayOf / madridDate", () => {
   assert.strictEqual(R.mondayOf("2026-10-04"), "2026-09-28"); // domingo

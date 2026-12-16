@@ -16,7 +16,7 @@ insert into public.config (id, epoch) values ('main', '2026-09-14') on conflict 
 -- Así dos personas marcando tareas distintas a la vez nunca se pisan.
 create table if not exists public.checks (
   week     date not null check (extract(isodow from week) = 1),   -- lunes de la semana
-  task     text not null check (task in ('A','B','lavabo','basura')),
+  task     text not null check (task in ('A','B','lavabo','bano2','basura')),
   done_by  text not null check (done_by in ('Alejandro','Ana','Natalia','Rocío')),
   done_at  timestamptz not null default now(),
   primary key (week, task)
@@ -25,10 +25,11 @@ create table if not exists public.checks (
 -- Cambios de turno: UNA fila por semana y tarea
 create table if not exists public.swaps (
   week     date not null check (extract(isodow from week) = 1),
-  task     text not null check (task in ('A','B','lavabo','basura')),
+  task     text not null check (task in ('A','B','lavabo','bano2','basura')),
   person   text not null check (person in ('Alejandro','Ana','Natalia','Rocío')),
   primary key (week, task),
-  check (task <> 'lavabo' or person in ('Alejandro','Rocío'))
+  check (task <> 'lavabo' or person in ('Alejandro','Rocío')),
+  check (task <> 'bano2'  or person in ('Ana','Natalia'))
 );
 
 -- Lista "Falta en casa": una fila por cosa
@@ -38,6 +39,18 @@ create table if not exists public.compra (
   added_by   text not null check (added_by in ('Alejandro','Ana','Natalia','Rocío')),
   created_at timestamptz not null default now()
 );
+
+-- ---------- Migración (dic 2026): añade la tarea 'bano2' (Baño 2: Ana / Natalia) ----------
+-- Para bases de datos que ya existían con las 4 tareas antiguas. Se puede ejecutar más de una vez.
+alter table public.checks drop constraint if exists checks_task_check;
+alter table public.checks add  constraint checks_task_check check (task in ('A','B','lavabo','bano2','basura'));
+alter table public.swaps  drop constraint if exists swaps_task_check;
+alter table public.swaps  add  constraint swaps_task_check  check (task in ('A','B','lavabo','bano2','basura'));
+alter table public.swaps  drop constraint if exists swaps_check;
+alter table public.swaps  drop constraint if exists swaps_lavabo_check;
+alter table public.swaps  drop constraint if exists swaps_bano2_check;
+alter table public.swaps  add  constraint swaps_lavabo_check check (task <> 'lavabo' or person in ('Alejandro','Rocío'));
+alter table public.swaps  add  constraint swaps_bano2_check  check (task <> 'bano2'  or person in ('Ana','Natalia'));
 
 -- ---------- Permisos (la app entra con la anon/publishable key) ----------
 

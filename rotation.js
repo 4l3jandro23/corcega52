@@ -11,11 +11,13 @@
     {A:"Rocío",     B:"Natalia"}
   ];
   var LAVABO = ["Alejandro","Rocío"];
+  var BANO2  = ["Ana","Natalia"];   // Baño 2: una semana cada una; semana del 14/12/2026 = Natalia
   var BASURA = ["Alejandro","Natalia","Rocío","Ana"];
   var TASKS = [
     {key:"A",      icon:"🍽️", zone:"Comedor + balcón",                  short:"comedor"},
     {key:"B",      icon:"🚪", zone:"Pasillo, entrada y cocina a fondo", short:"pasillo y cocina"},
-    {key:"lavabo", icon:"🚿", zone:"Lavabo",                            short:"lavabo"},
+    {key:"lavabo", icon:"🚿", zone:"Baño 1",                            short:"baño 1"},
+    {key:"bano2",  icon:"🛁", zone:"Baño 2",                            short:"baño 2"},
     {key:"basura", icon:"🗑️", zone:"Sacar la basura",                   short:"basura"}
   ];
   var DEFAULT_EPOCH = "2026-09-14";
@@ -52,7 +54,7 @@
     var wk = Math.round((dayNum(monday) - dayNum(mondayOf(epoch || DEFAULT_EPOCH))) / 7);
     return ((wk%4)+4)%4;
   }
-  function baseFor(i){ return {A:CYCLE[i].A, B:CYCLE[i].B, lavabo:LAVABO[i%2], basura:BASURA[i]}; }
+  function baseFor(i){ return {A:CYCLE[i].A, B:CYCLE[i].B, lavabo:LAVABO[i%2], bano2:BANO2[i%2], basura:BASURA[i]}; }
 
   // swapsWeek: {A:"Ana", ...} solo con las tareas cambiadas esa semana
   function assignFor(monday, epoch, swapsWeek){
@@ -65,7 +67,7 @@
   }
 
   var api = {
-    ROOMIES:ROOMIES, CYCLE:CYCLE, LAVABO:LAVABO, BASURA:BASURA, TASKS:TASKS, DEFAULT_EPOCH:DEFAULT_EPOCH,
+    ROOMIES:ROOMIES, CYCLE:CYCLE, LAVABO:LAVABO, BANO2:BANO2, BASURA:BASURA, TASKS:TASKS, DEFAULT_EPOCH:DEFAULT_EPOCH,
     dayNum:dayNum, mondayOf:mondayOf, addDays:addDays, addWeeks:addWeeks,
     madridDate:madridDate, weekKeyNow:weekKeyNow, fmt:fmt, ago:ago,
     cycleIndex:cycleIndex, baseFor:baseFor, assignFor:assignFor

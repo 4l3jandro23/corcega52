@@ -118,7 +118,7 @@
       sub.appendChild(sl); row.appendChild(sub);
 
       var chips=el("div","chips");
-      (t.key==="lavabo" ? R.LAVABO : ROOMIES).forEach(function(n){
+      (t.key==="lavabo" ? R.LAVABO : t.key==="bano2" ? R.BANO2 : ROOMIES).forEach(function(n){
         var c=el("button","chip "+pcls(n)+(n===who?" current":""),n); c.type="button";
         c.addEventListener("click",function(){ openSwap=null; setSwap(t.key, n, cur.base[t.key]); });
         chips.appendChild(c);
