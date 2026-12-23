@@ -23,9 +23,87 @@
 
   var toastTimer;
   function toast(msg){
-    var t=$("toast"); t.textContent=msg; t.hidden=false;
-    clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.hidden=true; }, 3500);
+    var t=$("toast"); t.textContent=msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.classList.remove("show"); }, 3500);
   }
+
+  // ======================= Animación =======================
+  // Cada render construye su trozo de pantalla y patch() lo compara con lo que ya hay: solo toca lo que cambia.
+  // Así las transiciones CSS llegan a verse y el eco de Realtime no las corta a medias.
+  //   data-k   identifica un elemento entre renders
+  //   data-in  cómo aparece: "row" (se despliega, y se pliega al irse) o "fade"
+  //   data-v   valor que, al cambiar, lanza el efecto data-fx: "swap" (texto nuevo) o "pop" (tarea marcada)
+  var EASE = "cubic-bezier(.2,.8,.2,1)";
+  var animated = false;                    // hasta tener los primeros datos no se anima nada
+  var reduced = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : {matches:false};
+  function canAnimate(e){ return animated && !reduced.matches && !!e.animate; }
+
+  function rowFrames(e){
+    var c=getComputedStyle(e);
+    return [
+      {height:"0px", paddingTop:"0px", paddingBottom:"0px", borderBottomWidth:"0px", opacity:0, overflow:"hidden"},
+      {height:e.offsetHeight+"px", paddingTop:c.paddingTop, paddingBottom:c.paddingBottom, borderBottomWidth:c.borderBottomWidth, opacity:1, overflow:"hidden"}
+    ];
+  }
+  function enter(e){
+    var how = e.nodeType===1 && e.getAttribute("data-in");
+    if(!how || !canAnimate(e)) return;
+    if(how==="row") e.animate(rowFrames(e), {duration:280, easing:EASE});
+    else e.animate([{opacity:0, transform:"translateY(4px)"},{opacity:1, transform:"none"}], {duration:260, easing:EASE});
+  }
+  function leave(e){
+    if(e.nodeType!==1 || e.getAttribute("data-in")!=="row" || !canAnimate(e)){ e.remove(); return; }
+    var cb=e.querySelector("input"), ticked=cb && cb.checked;
+    e.classList.add("leaving");
+    // si la acabas de tachar, un instante para ver el tachado antes de plegarse
+    e._leaving = e.animate(rowFrames(e).reverse(), {duration:260, delay:ticked?220:0, easing:"ease-in-out", fill:"forwards"});
+    e._leaving.onfinish = function(){ e.remove(); };
+  }
+  function comeBack(e){ e._leaving.onfinish=null; e._leaving.cancel(); e._leaving=null; }
+  function effect(e){
+    if(!canAnimate(e)) return;
+    if(e.getAttribute("data-fx")==="pop"){
+      if(e.getAttribute("data-v")!=="1") return;
+      e.animate([
+        {transform:"scale(.82)", boxShadow:"0 0 0 0 var(--ok)"},
+        {transform:"scale(1.12)", offset:.45},
+        {transform:"none", boxShadow:"0 0 0 12px transparent"}
+      ], {duration:420, easing:"ease-out"});
+    } else e.animate([{opacity:0, transform:"translateY(6px)"},{opacity:1, transform:"none"}], {duration:300, easing:EASE});
+  }
+
+  function keyOf(n){ return n.nodeType===1 ? n.getAttribute("data-k") : null; }
+  function morph(live, next){
+    if(live.nodeType!==1){ if(live.nodeValue!==next.nodeValue) live.nodeValue=next.nodeValue; return; }
+    var changed = live.getAttribute("data-v")!==next.getAttribute("data-v");
+    Array.prototype.slice.call(live.attributes).forEach(function(a){ if(!next.hasAttribute(a.name)) live.removeAttribute(a.name); });
+    Array.prototype.forEach.call(next.attributes, function(a){ if(live.getAttribute(a.name)!==a.value) live.setAttribute(a.name, a.value); });
+    live.onclick=next.onclick; live.onchange=next.onchange;
+    if(live.type==="checkbox") live.checked=next.checked;
+    patch(live, next);
+    if(changed) effect(live);
+  }
+  function patch(live, next){
+    var wanted={}, byKey={}, news=Array.prototype.slice.call(next.childNodes);
+    news.forEach(function(n){ var k=keyOf(n); if(k) wanted[k]=true; });
+    Array.prototype.slice.call(live.childNodes).forEach(function(c){
+      var k=keyOf(c); if(!k) return;
+      if(wanted[k]){ byKey[k]=c; if(c._leaving) comeBack(c); }
+      else if(!c._leaving) leave(c);
+    });
+    var at=live.firstChild;
+    function skip(){ while(at && at._leaving) at=at.nextSibling; }
+    news.forEach(function(n){
+      skip();
+      var k=keyOf(n), m = k ? byKey[k] : (at && !keyOf(at) && at.nodeName===n.nodeName ? at : null);
+      if(!m){ live.insertBefore(n, at); enter(n); return; }
+      if(m===at) at=at.nextSibling; else live.insertBefore(m, at);
+      morph(m, n);
+    });
+    for(skip(); at; skip()){ var gone=at; at=at.nextSibling; gone.remove(); }
+  }
+  function keyed(e, k, how){ e.setAttribute("data-k",k); if(how) e.setAttribute("data-in",how); return e; }
+  function watch(e, v, fx){ e.setAttribute("data-v",v); e.setAttribute("data-fx",fx); return e; }
 
   // ======================= Estado =======================
   var state = {epoch:R.DEFAULT_EPOCH, checks:{}, swaps:{}, compra:[]};
@@ -40,18 +118,19 @@
   function needMe(){
     if(me) return true;
     var p=$("picker"); p.classList.remove("flash"); void p.offsetWidth; p.classList.add("flash");
-    p.scrollIntoView({behavior:"smooth", block:"center"}); return false;
+    p.scrollIntoView({behavior:reduced.matches?"auto":"smooth", block:"center"}); return false;
   }
 
   function renderPicker(){
-    var p=$("picker"); p.innerHTML="";
+    var p=el("div");
     ROOMIES.forEach(function(n){
       var b=el("button","pill "+pcls(n)+(n===me?" active":""));
       b.type="button"; b.setAttribute("aria-pressed", n===me);
       b.appendChild(el("span","av",ini(n))); b.appendChild(el("span",null,n));
-      b.addEventListener("click",function(){ me=n; safeSet(LS_WHO,n); renderAll(); });
+      b.onclick=function(){ me=n; safeSet(LS_WHO,n); renderAll(); };
       p.appendChild(b);
     });
+    patch($("picker"), p);
   }
 
   function renderHeader(cur){
@@ -60,22 +139,22 @@
   }
 
   function renderMine(cur){
-    var box=$("mine"); box.innerHTML="";
+    var box=el("div");
     if(!me){
-      var e=el("div","mine empty"); e.appendChild(el("h2",null,"¿Quién eres?"));
+      var e=keyed(el("div","mine empty"),"nadie","fade"); e.appendChild(watch(el("h2",null,"¿Quién eres?"),"","swap"));
       e.appendChild(el("p",null,"Toca tu nombre y verás aquí lo que te toca. Solo hace falta una vez en cada móvil."));
-      box.appendChild(e); return;
+      box.appendChild(e); patch($("mine"), box); return;
     }
     var mine=TASKS.filter(function(t){ return cur.who[t.key]===me; });
     var pending=mine.filter(function(t){ return !state.checks[t.key]; });
-    var card=el("div","mine "+pcls(me));
+    var card=keyed(el("div","mine "+pcls(me)),"yo","fade");
     var title = !mine.length ? "Esta semana estás libre, "+me+" 🎉"
               : !pending.length ? "Todo hecho esta semana 👏"
               : "Hola "+me+", te toca";
-    card.appendChild(el("h2",null,title));
+    card.appendChild(watch(el("h2",null,title),title,"swap"));
     if(mine.length){
-      var list=el("div","list");
-      mine.forEach(function(t){ list.appendChild(el("span","tag"+(state.checks[t.key]?" done":""), t.icon+" "+t.zone)); });
+      var list=keyed(el("div","list"),"list");
+      mine.forEach(function(t){ list.appendChild(keyed(el("span","tag"+(state.checks[t.key]?" done":""), t.icon+" "+t.zone),t.key,"fade")); });
       card.appendChild(list);
     }
     var nexts=[];
@@ -84,48 +163,50 @@
     });
     nexts.sort(function(a,b){ return a.m<b.m ? -1 : a.m>b.m ? 1 : 0; });
     if(nexts.length){
-      var nx=el("div","next"); nx.appendChild(el("b",null,"Próximo: "));
+      var nx=keyed(el("div","next"),"next"); nx.appendChild(el("b",null,"Próximo: "));
       nx.appendChild(document.createTextNode(nexts.map(function(n){ return n.t.short+" el "+R.fmt(n.m); }).join(", ")));
       card.appendChild(nx);
     }
-    box.appendChild(card);
+    box.appendChild(card); patch($("mine"), box);
   }
 
   var openSwap = null;   // tarea con el selector de cambio abierto (sobrevive a los re-render)
   function renderTasks(cur){
-    var box=$("tasks"); box.innerHTML="";
+    var box=el("div");
     TASKS.forEach(function(t){
       var who=cur.who[t.key], done=state.checks[t.key];
       var row=el("div","task "+pcls(who)+(done?" done":"")+(openSwap===t.key?" swapping":""));
       var main=el("div","main");
       main.appendChild(el("div","ico",t.icon));
       var txt=el("div","txt"); txt.appendChild(el("div","zone",t.zone));
-      var w=el("div","who",who);
+      var w=watch(el("div","who",who),who,"swap");
       if(me && who===me) w.appendChild(el("span","you","Tú"));
       if(cur.swapped[t.key]) w.appendChild(el("span","sw","cambio"));
       txt.appendChild(w); main.appendChild(txt);
-      var chk=el("button","check","✓"); chk.type="button";
+      var chk=watch(el("button","check"),done?"1":"0","pop"); chk.type="button";
+      chk.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M6 12.5l4 4 8-9"/></svg>';
       chk.setAttribute("aria-label", (done?"Desmarcar ":"Marcar hecho: ")+t.zone);
       chk.setAttribute("aria-pressed", !!done);
-      chk.addEventListener("click",function(){ if(needMe()) toggleCheck(t.key); });
+      chk.onclick=function(){ if(needMe()) toggleCheck(t.key); };
       main.appendChild(chk); row.appendChild(main);
 
       var sub=el("div","sub");
-      if(done) sub.appendChild(el("span","by","Hecho por "+done.by+", "+R.ago(done.at)));
-      var sl=el("button","swap-link","Cambiar turno"); sl.type="button";
+      if(done) sub.appendChild(keyed(el("span","by","Hecho por "+done.by+", "+R.ago(done.at)),"by","fade"));
+      var sl=keyed(el("button","swap-link","Cambiar turno"),"swap"); sl.type="button";
       sl.setAttribute("aria-expanded", openSwap===t.key);
-      sl.addEventListener("click",function(){ openSwap = openSwap===t.key ? null : t.key; renderAll(); });
+      sl.onclick=function(){ openSwap = openSwap===t.key ? null : t.key; renderAll(); };
       sub.appendChild(sl); row.appendChild(sub);
 
-      var chips=el("div","chips");
+      var chips=el("div","chips"), chipsIn=el("div","chips-in");
       (t.key==="lavabo" ? R.LAVABO : t.key==="bano2" ? R.BANO2 : ROOMIES).forEach(function(n){
         var c=el("button","chip "+pcls(n)+(n===who?" current":""),n); c.type="button";
-        c.addEventListener("click",function(){ openSwap=null; setSwap(t.key, n, cur.base[t.key]); });
-        chips.appendChild(c);
+        c.onclick=function(){ openSwap=null; setSwap(t.key, n, cur.base[t.key]); };
+        chipsIn.appendChild(c);
       });
-      row.appendChild(chips);
+      chips.appendChild(chipsIn); row.appendChild(chips);
       box.appendChild(row);
     });
+    patch($("tasks"), box);
 
     var txt="🧹 Turnos del piso, semana del "+R.fmt(weekKey)+"\n"+TASKS.map(function(t){
       return t.icon+" "+t.zone+": "+cur.who[t.key]+(state.checks[t.key]?" ✅":"");
@@ -134,22 +215,23 @@
   }
 
   function renderCompra(){
-    var list=$("buyList"); list.innerHTML="";
+    var list=el("div");
     var items=state.compra.slice().sort(function(a,b){ return (a.at||0)-(b.at||0); });
-    if(!items.length){ list.appendChild(el("div","empty-msg","No falta nada por ahora ✨")); return; }
+    if(!items.length) list.appendChild(keyed(el("div","empty-msg","No falta nada por ahora ✨"),"empty","row"));
     items.forEach(function(it){
-      var row=el("label","buy");
+      var row=keyed(el("label","buy"),it.id,"row");
       var cb=document.createElement("input"); cb.type="checkbox";
       cb.setAttribute("aria-label","Comprado: "+it.text);
-      cb.addEventListener("change",function(){ removeItem(it.id); });
-      row.appendChild(cb); row.appendChild(el("span",null,it.text));
+      cb.onchange=function(){ removeItem(it.id); };
+      row.appendChild(cb); row.appendChild(el("span","what",it.text));
       if(it.by){ var b=el("span","by "+pcls(it.by),ini(it.by)); b.title="Lo apuntó "+it.by; row.appendChild(b); }
       list.appendChild(row);
     });
+    patch($("buyList"), list);
   }
 
   function renderCal(){
-    var body=$("calBody"); body.innerHTML="";
+    var body=el("tbody");
     for(var w=0; w<6; w++){
       var m=R.addWeeks(weekKey,w), a=assign(m);
       var tr=el("tr", w===0?"now":null);
@@ -157,10 +239,11 @@
       TASKS.forEach(function(t){
         var n=a.who[t.key], td=el("td", me?null:"noone");
         var d=el("span","dot "+pcls(n)+(me&&n===me?" me":"")+(a.swapped[t.key]?" swapped":""),ini(n));
-        d.title=n+(a.swapped[t.key]?" (cambio con "+a.swapped[t.key]+")":""); td.appendChild(d); tr.appendChild(td);
+        watch(d,n,"swap"); d.title=n+(a.swapped[t.key]?" (cambio con "+a.swapped[t.key]+")":""); td.appendChild(d); tr.appendChild(td);
       });
       body.appendChild(tr);
     }
+    patch($("calBody"), body);
   }
 
   function renderAll(){
@@ -194,8 +277,11 @@
     var seq = ++loadSeq, wk = weekKey;
     return backend.load(wk).then(function(d){
       if(seq!==loadSeq || wk!==weekKey) return;
-      applySnapshot(d); document.body.classList.remove("first-load");
-      setSync("online"); renderAll();
+      applySnapshot(d); setSync("online"); renderAll();
+      if(!animated){                       // primeros datos: se colocan sin animar y solo se aclara la pantalla
+        void document.body.offsetWidth;
+        document.body.classList.remove("first-load"); animated = true;
+      }
     }).catch(function(e){
       if(seq!==loadSeq) return;
       console.warn("No se pudo cargar", e);
@@ -284,6 +370,7 @@
   // ======================= Arranque de la app =======================
   function startApp(){
     $("gate").hidden = true; $("app").hidden = false;
+    document.addEventListener("touchstart", function(){}, {passive:true});   // sin esto iOS no aplica :active al tocar
     document.body.classList.add("first-load");
     backend = DEMO ? window.PisoDB.DemoBackend() : window.PisoDB.SupabaseBackend(CFG);
     renderAll(); setSync("connecting");
@@ -376,7 +463,9 @@
           $("gateOut").hidden = false; return;
         }
         if(h === CFG.CODIGO_PISO_SHA256.toLowerCase()){ safeSet(LS_CODE, code); startApp(); }
-        else { msg.textContent = "Ese código no es. Pregunta en el grupo del piso."; inp.select(); }
+        else { msg.textContent = "Ese código no es. Pregunta en el grupo del piso."; inp.select();
+          if(!reduced.matches && form.animate) form.animate(
+            [0,-7,6,-4,2,0].map(function(x){ return {transform:"translateX("+x+"px)"}; }), {duration:340, easing:"ease-out"}); }
       });
     });
     $("gateCopy").addEventListener("click", function(){
