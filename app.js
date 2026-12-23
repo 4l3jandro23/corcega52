@@ -499,7 +499,13 @@
   })();
 
   if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1")){
-    navigator.serviceWorker.register("sw.js").catch(function(e){ console.warn("SW", e); });
+    // Versión nueva recién instalada: recargar una vez para verla ya, salvo que estés escribiendo
+    var hadVersion = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", function(){
+      if(!hadVersion || reloaded || /^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName)) return;
+      reloaded = true; location.reload();
+    });
+    navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).catch(function(e){ console.warn("SW", e); });
   }
   boot();
 })();
