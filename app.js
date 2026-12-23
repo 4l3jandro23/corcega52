@@ -141,13 +141,13 @@
   function renderMine(cur){
     var box=el("div");
     if(!me){
-      var e=el("div","mine empty"); e.appendChild(watch(el("h2",null,"¿Quién eres?"),"","swap"));
+      var e=keyed(el("div","mine empty"),"nadie","fade"); e.appendChild(watch(el("h2",null,"¿Quién eres?"),"","swap"));
       e.appendChild(el("p",null,"Toca tu nombre y verás aquí lo que te toca. Solo hace falta una vez en cada móvil."));
       box.appendChild(e); patch($("mine"), box); return;
     }
     var mine=TASKS.filter(function(t){ return cur.who[t.key]===me; });
     var pending=mine.filter(function(t){ return !state.checks[t.key]; });
-    var card=el("div","mine "+pcls(me));
+    var card=keyed(el("div","mine "+pcls(me)),"yo","fade");
     var title = !mine.length ? "Esta semana estás libre, "+me+" 🎉"
               : !pending.length ? "Todo hecho esta semana 👏"
               : "Hola "+me+", te toca";
