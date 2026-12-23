@@ -84,7 +84,7 @@ En 1-2 minutos estará en **<https://4l3jandro23.github.io/corcega52/>**.
 ### Cuando cambies algo
 
 1. Edita los archivos.
-2. En `sw.js`, sube la versión: `var VERSION = "c52-v2";` (luego v3, v4…). Si no, los móviles seguirán con la versión guardada.
+2. Sube la versión en `sw.js` y en `app.js` (la misma en los dos): `var VERSION = "c52-v2";` (luego v3, v4…). Se ve en *Ajustes*, abajo del todo. Si no, los móviles seguirán con la versión guardada.
 3. `git add . && git commit -m "lo que sea" && git push`
 4. En el iPhone, cierra la app del todo y ábrela: descarga lo nuevo y se recarga sola. Si no lo ves, ciérrala y ábrela otra vez.
 

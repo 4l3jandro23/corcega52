@@ -1,5 +1,6 @@
 /* Córcega 52 · interfaz. Depende de rotation.js (Rotacion), db.js (PisoDB) y config.js (PISO_CONFIG). */
 (function(){
+  var VERSION = "c52-v9";                  // la misma que en sw.js; se ve en Ajustes
   var R = window.Rotacion, CFG = window.PISO_CONFIG || {};
   var ROOMIES = R.ROOMIES, TASKS = R.TASKS;
   var DEMO = new URLSearchParams(location.search).has("demo");
@@ -373,7 +374,7 @@
     document.addEventListener("touchstart", function(){}, {passive:true});   // sin esto iOS no aplica :active al tocar
     document.body.classList.add("first-load");
     backend = DEMO ? window.PisoDB.DemoBackend() : window.PisoDB.SupabaseBackend(CFG);
-    renderAll(); setSync("connecting");
+    renderAll(); setSync("connecting"); $("version").textContent = "Versión " + VERSION;
 
     $("addBtn").addEventListener("click", addItem);
     $("addInput").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); addItem(); } });
@@ -505,7 +506,10 @@
       if(!hadVersion || reloaded || /^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName)) return;
       reloaded = true; location.reload();
     });
-    navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).catch(function(e){ console.warn("SW", e); });
+    navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(function(reg){
+      // El iPhone puede tener la app días abierta en segundo plano: al volver, mirar si hay versión nueva
+      document.addEventListener("visibilitychange", function(){ if(!document.hidden) reg.update().catch(function(){}); });
+    }).catch(function(e){ console.warn("SW", e); });
   }
   boot();
 })();

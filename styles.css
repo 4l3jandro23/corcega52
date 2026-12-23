@@ -126,7 +126,7 @@ body.first-load .sync-dim{opacity:.45; pointer-events:none;}
 .mine h2{font-size:22px; font-weight:800; letter-spacing:-.01em; margin:0 0 10px; line-height:1.15;}
 .mine .list{display:flex; flex-wrap:wrap; gap:6px;}
 .mine .tag{font-size:14px; font-weight:700; padding:6px 11px; border-radius:20px; background:rgba(255,255,255,.2);}
-.mine .tag{text-decoration:line-through transparent; transition:opacity .25s, text-decoration-color .25s;}
+.mine .tag{text-decoration-line:line-through; text-decoration-color:transparent; transition:opacity .25s, text-decoration-color .25s;}
 .mine .tag.done{text-decoration-color:currentColor; opacity:.7;}
 .mine .next{margin-top:14px; font-size:13.5px; line-height:1.6; opacity:.9;}
 .mine .next b{font-weight:700;}
@@ -164,7 +164,7 @@ section{margin-bottom:28px;}
 .task.done .check path{stroke-dashoffset:0; opacity:1; transition:stroke-dashoffset .3s .08s ease-out, opacity .01s .08s;}
 @media (hover:hover){ .check:hover{border-color:var(--ok);} }
 .task.done .check{background:var(--ok); border-color:var(--ok);}
-.task .who{text-decoration:line-through 1.5px transparent; transition:opacity .25s, text-decoration-color .25s;}
+.task .who{text-decoration-line:line-through; text-decoration-thickness:1.5px; text-decoration-color:transparent; transition:opacity .25s, text-decoration-color .25s;}
 .task.done .who{text-decoration-color:currentColor; opacity:.55;}
 .task .sub{display:flex; justify-content:space-between; align-items:center; margin:8px 0 0 52px; gap:8px;}
 .task .by{font-size:12px; color:var(--ok); font-weight:500;}
@@ -197,7 +197,7 @@ section{margin-bottom:28px;}
 .add button{font-weight:700; font-size:14px; padding:0 16px; border-radius:10px; border:none; background:var(--ink); color:var(--bg);}
 .buy{display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); font-size:15px; cursor:pointer;}
 .buy:last-child{border-bottom:none;}
-.buy .what{text-decoration:line-through transparent; transition:opacity .2s, text-decoration-color .2s;}
+.buy .what{text-decoration-line:line-through; text-decoration-color:transparent; transition:opacity .2s, text-decoration-color .2s;}
 .buy.leaving{pointer-events:none;}
 .buy.leaving input:checked + .what{text-decoration-color:currentColor; opacity:.5;}
 .buy input{width:20px; height:20px; accent-color:var(--ok); flex-shrink:0;}
@@ -227,6 +227,7 @@ summary{cursor:pointer; font-size:13.5px; font-weight:700; color:var(--muted); l
 summary::-webkit-details-marker{display:none;}
 .srow{display:flex; align-items:center; gap:10px; margin-top:12px; font-size:14px; flex-wrap:wrap;}
 .srow input[type=date]{font-family:inherit; font-size:16px; padding:7px 9px; border:1.5px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink);}
+.version{font-size:12px; color:var(--muted);}
 .link{font-size:13.5px; color:var(--p0); background:none; border:none; padding:4px 0; text-decoration:underline; text-underline-offset:3px;}
 
 /* ---------- Aviso flotante ---------- */
