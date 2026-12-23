@@ -1,8 +1,8 @@
 /* Córcega 52 · service worker.
    Cachea SOLO la interfaz (HTML, CSS, JS, iconos, fuente, supabase-js) para que abra al instante.
    Los datos nunca pasan por aquí: las llamadas a Supabase van siempre a la red.
-   Al cambiar cualquier archivo, sube la versión para que los móviles cojan lo nuevo. */
-var VERSION = "c52-v8";
+   Al cambiar cualquier archivo, sube la versión para que los móviles cojan lo nuevo (la misma que en app.js). */
+var VERSION = "c52-v9";
 var SHELL = [
   "./", "index.html", "styles.css", "config.js", "rotation.js", "db.js", "app.js", "manifest.json",
   "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
@@ -17,9 +17,17 @@ self.addEventListener("install", function(e){
 });
 
 self.addEventListener("activate", function(e){
+  var old = [];
   e.waitUntil(caches.keys().then(function(keys){
-    return Promise.all(keys.filter(function(k){ return k!==VERSION; }).map(function(k){ return caches.delete(k); }));
-  }).then(function(){ return self.clients.claim(); }));
+    old = keys.filter(function(k){ return k!==VERSION; });
+    return Promise.all(old.map(function(k){ return caches.delete(k); }));
+  }).then(function(){ return self.clients.claim(); }).then(function(){
+    // Hasta la v7 la app no sabía recargarse sola: a esos móviles se les recarga desde aquí
+    if(!old.some(function(k){ return /^c52-v[1-7]$/.test(k); })) return;
+    return self.clients.matchAll({type:"window"}).then(function(cs){
+      cs.forEach(function(c){ if(c.navigate) c.navigate(c.url).catch(function(){}); });   // sin esperarla: la carga depende de este mismo activate
+    });
+  }));
 });
 
 function cacheable(url){
