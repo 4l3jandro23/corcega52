@@ -2,7 +2,7 @@
    Cachea SOLO la interfaz (HTML, CSS, JS, iconos, fuente, supabase-js) para que abra al instante.
    Los datos nunca pasan por aquí: las llamadas a Supabase van siempre a la red.
    Al cambiar cualquier archivo, sube la versión para que los móviles cojan lo nuevo. */
-var VERSION = "c52-v7";
+var VERSION = "c52-v8";
 var SHELL = [
   "./", "index.html", "styles.css", "config.js", "rotation.js", "db.js", "app.js", "manifest.json",
   "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
@@ -10,7 +10,10 @@ var SHELL = [
 ];
 
 self.addEventListener("install", function(e){
-  e.waitUntil(caches.open(VERSION).then(function(c){ return c.addAll(SHELL); }).then(function(){ return self.skipWaiting(); }));
+  e.waitUntil(caches.open(VERSION).then(function(c){ 
+    // GitHub Pages deja guardar los archivos 10 minutos: "reload" evita meter en la versión nueva archivos viejos
+    return c.addAll(SHELL.map(function(u){ return new Request(u, {cache:"reload"}); }));
+  }).then(function(){ return self.skipWaiting(); }));
 });
 
 self.addEventListener("activate", function(e){
@@ -44,7 +47,9 @@ self.addEventListener("fetch", function(e){
   e.respondWith(caches.open(VERSION).then(function(cache){
     var key = isNav ? "./" : req;
     return cache.match(key, {ignoreSearch:isNav}).then(function(hit){
-      var net = fetch(req).then(function(res){
+      // los archivos propios se comprueban siempre con el servidor (una navegación no admite cambiar "cache")
+      var fresh = url.origin===self.location.origin && !isNav ? new Request(req, {cache:"no-cache"}) : req;
+      var net = fetch(fresh).then(function(res){
         if(res && (res.ok || res.type==="opaque")) cache.put(key, res.clone());
         return res;
       }).catch(function(){ return hit; });
